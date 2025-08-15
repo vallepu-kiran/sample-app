@@ -29,6 +29,7 @@ export interface Event {
     profilePicture?: string;
     isVerified: boolean;
     averageRating: number;
+    totalRatings: number;
   };
   isJoined?: boolean;
   isLiked?: boolean;

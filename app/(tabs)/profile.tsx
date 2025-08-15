@@ -189,7 +189,7 @@ export default function ProfileScreen() {
           style: 'destructive',
           onPress: () => {
             dispatch(logout());
-            router.replace('/auth');
+            router.replace('/auth/login');
           },
         },
       ]
@@ -224,7 +224,7 @@ export default function ProfileScreen() {
             title="Logout"
             onPress={() => {
               dispatch(logout());
-              router.replace('/auth');
+              router.replace('/auth/login');
             }}
             variant="outline"
             style={{ marginTop: Spacing.lg }}

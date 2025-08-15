@@ -23,7 +23,7 @@ export default function TabLayout() {
 
   // Redirect to auth screen if not authenticated
   if (!isLoading && !isAuthenticated) {
-    return <Redirect href="/auth" />;
+    return <Redirect href="/auth/login" />;
   }
 
   return (
