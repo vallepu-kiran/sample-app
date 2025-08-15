@@ -1,0 +1,1 @@
+export { MapView, MapMarker, PROVIDER_GOOGLE } from './MapView.native';
