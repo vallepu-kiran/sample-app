@@ -63,6 +63,11 @@ export const AnimatedCard: React.FC<AnimatedCardProps> = ({
   const animatedStyle = useAnimatedStyle(() => {
     return {
       transform: [{ scale: scale.value }],
+    };
+  });
+
+  const shadowAnimatedStyle = useAnimatedStyle(() => {
+    return {
       shadowOpacity: shadowOpacity.value,
     };
   });
@@ -75,13 +80,15 @@ export const AnimatedCard: React.FC<AnimatedCardProps> = ({
 
     switch (variant) {
       case 'elevated':
-        return [
-          baseStyle,
-          {
-            backgroundColor: colors.card,
-          },
-          Shadows.lg,
-        ];
+        return {
+          ...baseStyle,
+          backgroundColor: colors.card,
+          shadowColor: Shadows.lg.shadowColor,
+          shadowOffset: Shadows.lg.shadowOffset,
+          shadowRadius: Shadows.lg.shadowRadius,
+          elevation: Shadows.lg.elevation,
+          // shadowOpacity will be handled by shadowAnimatedStyle
+        };
       case 'outlined':
         return {
           ...baseStyle,
@@ -95,13 +102,15 @@ export const AnimatedCard: React.FC<AnimatedCardProps> = ({
           backgroundColor: colors.surface,
         };
       default:
-        return [
-          baseStyle,
-          {
-            backgroundColor: colors.card,
-          },
-          Shadows.md,
-        ];
+        return {
+          ...baseStyle,
+          backgroundColor: colors.card,
+          shadowColor: Shadows.md.shadowColor,
+          shadowOffset: Shadows.md.shadowOffset,
+          shadowRadius: Shadows.md.shadowRadius,
+          elevation: Shadows.md.elevation,
+          // shadowOpacity will be handled by shadowAnimatedStyle
+        };
     }
   };
 
@@ -126,7 +135,7 @@ export const AnimatedCard: React.FC<AnimatedCardProps> = ({
   if (pressable) {
     return (
       <Animated.View
-        style={[getCardStyle(), animatedStyle, style]}
+        style={[getCardStyle(), animatedStyle, shadowAnimatedStyle, style]}
         entering={getEnteringAnimation()}
       >
         <Pressable
@@ -142,7 +151,7 @@ export const AnimatedCard: React.FC<AnimatedCardProps> = ({
 
   return (
     <Animated.View
-      style={[getCardStyle(), animatedStyle, style]}
+      style={[getCardStyle(), animatedStyle, shadowAnimatedStyle, style]}
       entering={getEnteringAnimation()}
     >
       {children}

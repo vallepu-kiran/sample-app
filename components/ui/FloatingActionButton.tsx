@@ -107,8 +107,12 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
           position: 'absolute',
           bottom: 24,
           right: 24,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.2,
+          shadowRadius: 16,
+          elevation: 8,
         },
-        Shadows.xl,
         animatedStyle,
         style,
       ]}

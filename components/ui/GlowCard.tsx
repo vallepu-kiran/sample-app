@@ -87,8 +87,12 @@ export const GlowCard: React.FC<GlowCardProps> = ({
           backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: `${baseGlowColor}40`,
+          // Apply base shadow properties but let animatedGlowStyle override opacity and other properties
+          shadowColor: Shadows.lg.shadowColor,
+          shadowOffset: Shadows.lg.shadowOffset,
+          shadowRadius: Shadows.lg.shadowRadius,
+          elevation: Shadows.lg.elevation,
         },
-        Shadows.lg,
         animatedGlowStyle,
         animatedBorderStyle,
         style,

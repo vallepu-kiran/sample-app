@@ -110,9 +110,23 @@ export const AnimatedButton: React.FC<AnimatedButtonProps> = ({
     
     switch (variant) {
       case 'primary':
-        return [...baseStyle, { backgroundColor: colors.primary }, Shadows.md];
+        return [...baseStyle, { 
+          backgroundColor: colors.primary,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+          elevation: 2,
+        }];
       case 'secondary':
-        return [...baseStyle, { backgroundColor: colors.secondary }, Shadows.sm];
+        return [...baseStyle, { 
+          backgroundColor: colors.secondary,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.05,
+          shadowRadius: 2,
+          elevation: 1,
+        }];
       case 'outline':
         return [...baseStyle, { 
           backgroundColor: 'transparent', 
@@ -122,9 +136,23 @@ export const AnimatedButton: React.FC<AnimatedButtonProps> = ({
       case 'ghost':
         return [...baseStyle, { backgroundColor: 'transparent' }];
       case 'danger':
-        return [...baseStyle, { backgroundColor: colors.error }, Shadows.md];
+        return [...baseStyle, { 
+          backgroundColor: colors.error,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+          elevation: 2,
+        }];
       default:
-        return [...baseStyle, { backgroundColor: colors.primary }, Shadows.md];
+        return [...baseStyle, { 
+          backgroundColor: colors.primary,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+          elevation: 2,
+        }];
     }
   };
 

@@ -109,7 +109,14 @@ export const fetchEvents = createAsyncThunk(
       }
 
       const data = await response.json();
-      return { events: data.events, hasMore: data.hasMore, reset: filters.reset };
+      console.log('API Response:', data); // Debug log
+      
+      // Handle the actual API response structure
+      const events = data.success ? data.data.events : data.events || [];
+      const pagination = data.success ? data.data.pagination : data.pagination || {};
+      const hasMore = pagination.page < pagination.pages;
+      
+      return { events, hasMore, reset: filters.reset };
     } catch (error) {
       console.log('Real API failed, trying mock API fallback...', error);
       
@@ -171,7 +178,11 @@ export const createEvent = createAsyncThunk(
         return rejectWithValue(error.message || 'Failed to create event');
       }
 
-      return await response.json();
+      const data = await response.json();
+      console.log('Create Event Response:', data); // Debug log
+      
+      // Handle the actual API response structure  
+      return data.success ? data.data.event : data;
     } catch (error) {
       return rejectWithValue('Network error occurred');
     }
