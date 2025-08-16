@@ -15,7 +15,7 @@ import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import DateTimePicker from '@react-native-community/datetimepicker';
+// import DateTimePicker from '@react-native-community/datetimepicker';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { Colors, Spacing, Typography, BorderRadius } from '@/constants/Theme';
 import { AppDispatch, RootState } from '@/store';
@@ -69,22 +69,40 @@ export default function CreateEventScreen() {
     };
     let isValid = true;
 
+    console.log('🔍 Validating form data:', {
+      title: formData.title,
+      description: formData.description,
+      location: formData.location,
+      startDateTime: formData.startDateTime,
+      endDateTime: formData.endDateTime,
+    });
+
     if (!formData.title.trim()) {
       newErrors.title = 'Event title is required';
+      isValid = false;
+    } else if (formData.title.trim().length < 3) {
+      newErrors.title = 'Event title must be at least 3 characters';
       isValid = false;
     }
 
     if (!formData.description.trim()) {
       newErrors.description = 'Event description is required';
       isValid = false;
+    } else if (formData.description.trim().length < 10) {
+      newErrors.description = 'Event description must be at least 10 characters';
+      isValid = false;
     }
 
     if (!formData.location.trim()) {
       newErrors.location = 'Event location is required';
       isValid = false;
+    } else if (formData.location.trim().length < 3) {
+      newErrors.location = 'Event location must be at least 3 characters';
+      isValid = false;
     }
 
-    if (formData.startDateTime <= new Date()) {
+    const now = new Date();
+    if (formData.startDateTime <= now) {
       newErrors.startDateTime = 'Start date must be in the future';
       isValid = false;
     }
@@ -95,6 +113,7 @@ export default function CreateEventScreen() {
     }
 
     setErrors(newErrors);
+    console.log('📝 Validation result:', { isValid, errors: newErrors });
     return isValid;
   };
 
@@ -148,6 +167,42 @@ export default function CreateEventScreen() {
     }
   };
 
+  const handlePickImage = async () => {
+    try {
+      // Request permission to access media library
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Required', 'Please grant permission to access your photo library');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.8,
+        allowsMultipleSelection: false,
+      });
+
+      if (!result.canceled && result.assets[0]) {
+        setFormData(prev => ({
+          ...prev,
+          images: [...prev.images, result.assets[0].uri],
+        }));
+        Alert.alert('Success', 'Image added to event!');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to select image');
+    }
+  };
+
+  const handleRemoveImage = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== index),
+    }));
+  };
+
   const handleRemoveTag = (tagToRemove: string) => {
     setFormData(prev => ({
       ...prev,
@@ -155,47 +210,42 @@ export default function CreateEventScreen() {
     }));
   };
 
-  const handlePickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [16, 9],
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets[0]) {
-      setFormData(prev => ({
-        ...prev,
-        images: [...prev.images, result.assets[0].uri],
-      }));
-    }
-  };
-
   const handleSubmit = async () => {
-    if (!validateForm()) return;
+    console.log('🔍 Form validation starting...');
+    if (!validateForm()) {
+      console.log('❌ Form validation failed', errors);
+      return;
+    }
+
+    const eventData = {
+      title: formData.title,
+      description: formData.description,
+      location: formData.location,
+      latitude: formData.latitude,
+      longitude: formData.longitude,
+      date: formData.startDateTime.toISOString().split('T')[0],
+      startDateTime: formData.startDateTime.toISOString(),
+      endDateTime: formData.endDateTime.toISOString(),
+      maxAttendees: formData.maxAttendees ? parseInt(formData.maxAttendees) : undefined,
+      tags: formData.tags,
+      images: formData.images,
+      status: 'upcoming' as const,
+      isPrivate: formData.isPrivate,
+      requiresApproval: formData.requiresApproval,
+    };
+
+    console.log('📤 Sending event data:', eventData);
 
     try {
-      await dispatch(createEvent({
-        title: formData.title,
-        description: formData.description,
-        location: formData.location,
-        latitude: formData.latitude,
-        longitude: formData.longitude,
-        startDateTime: formData.startDateTime.toISOString(),
-        endDateTime: formData.endDateTime.toISOString(),
-        maxAttendees: formData.maxAttendees ? parseInt(formData.maxAttendees) : undefined,
-        tags: formData.tags,
-        images: formData.images,
-        status: 'upcoming',
-        isPrivate: formData.isPrivate,
-        requiresApproval: formData.requiresApproval,
-      })).unwrap();
-
+      const result = await dispatch(createEvent(eventData)).unwrap();
+      console.log('✅ Event created successfully:', result);
+      
       Alert.alert('Success', 'Event created successfully!', [
         { text: 'OK', onPress: () => router.push('/(tabs)') }
       ]);
     } catch (error) {
-      Alert.alert('Error', error as string);
+      console.log('❌ Event creation failed:', error);
+      Alert.alert('Error', typeof error === 'string' ? error : 'Failed to create event. Please try again.');
     }
   };
 
@@ -338,45 +388,29 @@ export default function CreateEventScreen() {
             ) : null}
 
             {showStartDatePicker && (
-              <DateTimePicker
-                value={formData.startDateTime}
-                mode="datetime"
-                display="default"
-                onChange={(event, selectedDate) => {
-                  if (Platform.OS === 'android') {
-                    setShowStartDatePicker(false);
-                  }
-                  if (selectedDate && (Platform.OS === 'ios' || event?.type === 'set')) {
-                    handleInputChange('startDateTime', selectedDate);
-                    if (Platform.OS === 'ios') {
-                      setShowStartDatePicker(false);
-                    }
-                  }
-                }}
-                onTouchCancel={() => setShowStartDatePicker(false)}
-                minimumDate={new Date()}
-              />
+              <View style={styles.datePickerContainer}>
+                <Text style={[styles.datePickerText, { color: colors.text }]}>
+                  Date picker temporarily disabled for Expo Go compatibility
+                </Text>
+                <Button
+                  title="Close"
+                  onPress={() => setShowStartDatePicker(false)}
+                  variant="outline"
+                />
+              </View>
             )}
 
             {showEndDatePicker && (
-              <DateTimePicker
-                value={formData.endDateTime}
-                mode="datetime"
-                display="default"
-                onChange={(event, selectedDate) => {
-                  if (Platform.OS === 'android') {
-                    setShowEndDatePicker(false);
-                  }
-                  if (selectedDate && (Platform.OS === 'ios' || event?.type === 'set')) {
-                    handleInputChange('endDateTime', selectedDate);
-                    if (Platform.OS === 'ios') {
-                      setShowEndDatePicker(false);
-                    }
-                  }
-                }}
-                onTouchCancel={() => setShowEndDatePicker(false)}
-                minimumDate={formData.startDateTime}
-              />
+              <View style={styles.datePickerContainer}>
+                <Text style={[styles.datePickerText, { color: colors.text }]}>
+                  Date picker temporarily disabled for Expo Go compatibility
+                </Text>
+                <Button
+                  title="Close"
+                  onPress={() => setShowEndDatePicker(false)}
+                  variant="outline"
+                />
+              </View>
             )}
 
             {/* Tags Section */}
@@ -412,13 +446,37 @@ export default function CreateEventScreen() {
             </View>
 
             {/* Images Section */}
-            <Button
-              title="Add Event Image"
-              onPress={handlePickImage}
-              variant="outline"
-              icon={<MaterialIcons name="add-a-photo" size={20} color={colors.primary} />}
-              style={styles.imageButton}
-            />
+            <Card style={styles.imagesSection}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Event Images
+              </Text>
+              
+              <Button
+                title="Add Event Image"
+                onPress={handlePickImage}
+                variant="outline"
+                icon={<MaterialIcons name="add-a-photo" size={20} color={colors.primary} />}
+                style={styles.imageButton}
+              />
+
+              {formData.images.length > 0 && (
+                <View style={styles.selectedImages}>
+                  {formData.images.map((imageUri, index) => (
+                    <View key={index} style={styles.selectedImageContainer}>
+                      <Text style={[styles.selectedImageText, { color: colors.text }]}>
+                        Image {index + 1}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.removeImageButton}
+                        onPress={() => handleRemoveImage(index)}
+                      >
+                        <MaterialIcons name="close" size={16} color={colors.error} />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </Card>
 
             <Button
               title="Create Event"
@@ -522,7 +580,51 @@ const styles = StyleSheet.create({
   imageButton: {
     marginBottom: Spacing.md,
   },
+  imagesSection: {
+    marginBottom: Spacing.md,
+  },
+  sectionTitle: {
+    fontSize: Typography.fontSize.lg,
+    fontWeight: Typography.fontWeight.semibold,
+    marginBottom: Spacing.md,
+  },
+  selectedImages: {
+    marginTop: Spacing.md,
+  },
+  selectedImageContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    backgroundColor: '#f0f0f0',
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.xs,
+  },
+  selectedImageText: {
+    fontSize: Typography.fontSize.md,
+    flex: 1,
+  },
+  removeImageButton: {
+    width: 24,
+    height: 24,
+    borderRadius: BorderRadius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   submitButton: {
     marginTop: Spacing.lg,
+  },
+  datePickerContainer: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginVertical: Spacing.sm,
+    alignItems: 'center',
+  },
+  datePickerText: {
+    fontSize: Typography.fontSize.md,
+    textAlign: 'center',
+    marginBottom: Spacing.md,
   },
 });

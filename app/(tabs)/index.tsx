@@ -30,9 +30,11 @@ export default function EventsScreen() {
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    // Fetch events on component mount
-    dispatch(fetchEvents({ ...filters, reset: true }));
-  }, [dispatch]);
+    // Fetch events on component mount only if no events exist and not currently loading
+    if (events.length === 0 && !isLoading) {
+      dispatch(fetchEvents({ ...filters, reset: true }));
+    }
+  }, [dispatch]); // Removed filters and events from dependencies to prevent excessive fetching
 
   const handleRefresh = () => {
     dispatch(fetchEvents({ ...filters, reset: true }));
@@ -143,7 +145,7 @@ export default function EventsScreen() {
       <FlatList
         data={events || []}
         renderItem={renderEventCard}
-        keyExtractor={(item) => item.id.toString()}
+        keyExtractor={(item, index) => item.id?.toString() || index.toString()}
         contentContainerStyle={styles.listContainer}
         showsVerticalScrollIndicator={false}
         refreshControl={

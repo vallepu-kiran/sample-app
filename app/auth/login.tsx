@@ -17,7 +17,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { Colors, Spacing, Typography, BorderRadius, Shadows } from '@/constants/Theme';
 import { AppDispatch, RootState } from '@/store';
-import { loginUser, clearError } from '@/store/slices/authSlice';
+import { minimalAuthService } from '@/services/minimalAuthService';
+import { clearError } from '@/store/slices/minimalAuthSlice';
 import { Input } from '@/components/ui/Input';
 import { AnimatedButton } from '@/components/ui/AnimatedButton';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -41,18 +42,23 @@ export default function LoginScreen() {
       return;
     }
 
-    try {
-      const result = await dispatch(loginUser({
-        email: formData.email.toLowerCase().trim(),
-        password: formData.password,
-      })).unwrap();
+    const result = await minimalAuthService.login(
+      formData.email.toLowerCase().trim(),
+      formData.password
+    );
 
-      if (result) {
-        router.replace('/(tabs)');
+    if (!result.success) {
+      if (result.error?.includes('Too many requests')) {
+        Alert.alert(
+          'Rate Limited', 
+          'Too many login attempts. Please wait a few minutes before trying again.',
+          [{ text: 'OK' }]
+        );
+      } else {
+        Alert.alert('Login Failed', result.error || 'Unknown error occurred');
       }
-    } catch (error) {
-      Alert.alert('Login Failed', error as string);
     }
+    // No need to manually navigate - MinimalAuthProvider handles this
   };
 
   const handleGoogleLogin = async () => {
@@ -247,7 +253,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadows.medium,
+    shadowColor: Shadows.medium.shadowColor,
+    shadowOffset: Shadows.medium.shadowOffset,
+    shadowOpacity: Shadows.medium.shadowOpacity,
+    shadowRadius: Shadows.medium.shadowRadius,
+    elevation: Shadows.medium.elevation,
   },
   title: {
     fontSize: Typography.fontSize.xxxl,
@@ -319,7 +329,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    ...Shadows.small,
+    shadowColor: Shadows.small.shadowColor,
+    shadowOffset: Shadows.small.shadowOffset,
+    shadowOpacity: Shadows.small.shadowOpacity,
+    shadowRadius: Shadows.small.shadowRadius,
+    elevation: Shadows.small.elevation,
   },
   googleText: {
     fontSize: Typography.fontSize.md,

@@ -56,7 +56,12 @@ export const fetchMessages = createAsyncThunk(
 
       if (!response.ok) {
         const error = await response.json();
-        return rejectWithValue(error.message || 'Failed to fetch messages');
+        console.log('❌ Fetch Messages API Error:', { 
+          status: response.status, 
+          statusText: response.statusText, 
+          error 
+        });
+        return rejectWithValue(error.message || error.error || 'Failed to fetch messages');
       }
 
       const data = await response.json();
@@ -86,7 +91,12 @@ export const sendMessage = createAsyncThunk(
 
       if (!response.ok) {
         const error = await response.json();
-        return rejectWithValue(error.message || 'Failed to send message');
+        console.log('❌ Send Message API Error:', { 
+          status: response.status, 
+          statusText: response.statusText, 
+          error 
+        });
+        return rejectWithValue(error.message || error.error || 'Failed to send message');
       }
 
       const newMessage = await response.json();

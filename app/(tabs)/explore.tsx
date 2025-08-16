@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { MaterialIcons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import Animated, { 
   FadeInDown, 
   FadeInUp, 
@@ -32,10 +33,12 @@ import { SkeletonCard } from '@/components/ui/SkeletonLoader';
 import { GradientBackground } from '@/components/ui/GradientBackground';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { GlowCard } from '@/components/ui/GlowCard';
+import { Button } from '@/components/ui/Button';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
+const MAP_HEIGHT = height * 0.4;
 
-type ViewMode = 'list' | 'categories' | 'location';
+type ViewMode = 'map' | 'list' | 'categories' | 'location';
 
 const POPULAR_CATEGORIES = [
   { name: 'Music', icon: 'music-note', color: '#FF6B6B' },
@@ -53,14 +56,56 @@ export default function ExploreScreen() {
   const colors = Colors[colorScheme ?? 'light'];
 
   const [viewMode, setViewMode] = useState<ViewMode>('categories');
+  const [location, setLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
   useEffect(() => {
+    getCurrentLocation();
     dispatch(fetchEvents({ reset: true }));
   }, [dispatch]);
+
+  useEffect(() => {
+    if (location) {
+      fetchNearbyEvents();
+    }
+  }, [location]);
+
+  const getCurrentLocation = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        console.log('Permission to access location was denied');
+        return;
+      }
+
+      const currentLocation = await Location.getCurrentPositionAsync({});
+      setLocation({
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+      });
+    } catch (error) {
+      console.error('Error getting location:', error);
+    }
+  };
+
+  const fetchNearbyEvents = () => {
+    if (location) {
+      dispatch(fetchEvents({
+        userLocation: location || undefined,
+        radius: 25,
+        status: 'upcoming',
+        reset: true,
+      }));
+    }
+  };
 
   const handleCategoryPress = (category: string) => {
     dispatch(fetchEvents({
       tags: [category],
+      userLocation: location || undefined,
+      radius: 50,
       reset: true,
     }));
     setViewMode('list');
@@ -74,6 +119,39 @@ export default function ExploreScreen() {
     }));
   };
 
+  const renderMapView = () => {
+    if (!location) {
+      return (
+        <View style={[styles.mapContainer, { backgroundColor: colors.surface }]}>
+          <LoadingSpinner />
+          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+            Getting your location...
+          </Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={[styles.map, { backgroundColor: colors.surface }]}>
+        <View style={styles.mapPlaceholder}>
+          <MaterialIcons name="map" size={48} color={colors.textMuted} />
+          <Text style={[styles.placeholderText, { color: colors.text }]}>
+            Map View
+          </Text>
+          <Text style={[styles.placeholderSubtext, { color: colors.textSecondary }]}>
+            Interactive map showing nearby events
+          </Text>
+          <Text style={[styles.locationText, { color: colors.textMuted }]}>
+            Location: {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
+          </Text>
+          <Text style={[styles.eventsCountText, { color: colors.primary }]}>
+            {(events || []).filter(event => event.latitude && event.longitude).length} events nearby
+          </Text>
+        </View>
+      </View>
+    );
+  };
+
   const renderCategoryCard = ({ item, index }: { item: typeof POPULAR_CATEGORIES[0]; index: number }) => (
     <Animated.View
       entering={FadeInUp.delay(index * 100).springify()}
@@ -82,7 +160,7 @@ export default function ExploreScreen() {
         style={styles.categoryCard}
         glowColor={item.color}
         intensity="medium"
-        animated={true}
+        animated={false}
       >
         <TouchableOpacity
           style={styles.categoryCardContent}
@@ -207,7 +285,7 @@ export default function ExploreScreen() {
           </View>
           
           <View style={[styles.viewModeToggle, { backgroundColor: colors.surface }]}>
-            {(['list', 'categories', 'location'] as ViewMode[]).map((mode, index) => (
+            {(['map', 'list', 'categories', 'location'] as ViewMode[]).map((mode, index) => (
               <Animated.View
                 key={mode}
                 entering={FadeInRight.delay(400 + index * 100)}
@@ -223,6 +301,7 @@ export default function ExploreScreen() {
                 >
                   <MaterialIcons
                     name={
+                      mode === 'map' ? 'map' :
                       mode === 'list' ? 'list' : 
                       mode === 'categories' ? 'grid-view' : 
                       'location-on'
@@ -239,6 +318,20 @@ export default function ExploreScreen() {
 
       {/* Content */}
       <View style={styles.content}>
+        {viewMode === 'map' && (
+          <View style={styles.mapSection}>
+            {renderMapView()}
+            <View style={styles.mapOverlay}>
+              <Button
+                title="Refresh Location"
+                onPress={getCurrentLocation}
+                variant="outline"
+                size="small"
+                icon={<MaterialIcons name="refresh" size={16} color={colors.primary} />}
+              />
+            </View>
+          </View>
+        )}
         {viewMode === 'list' && renderListView()}
         {viewMode === 'categories' && renderCategoriesView()}
         {viewMode === 'location' && renderLocationView()}
@@ -259,7 +352,7 @@ export default function ExploreScreen() {
               {events.length}
             </Text>
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-              Total Events
+              Events
             </Text>
           </Animated.View>
           
@@ -275,6 +368,21 @@ export default function ExploreScreen() {
             </Text>
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
               Upcoming
+            </Text>
+          </Animated.View>
+
+          <View style={styles.statDivider} />
+          
+          <Animated.View 
+            style={styles.statItem}
+            entering={FadeInRight.delay(1100)}
+          >
+            <MaterialIcons name="location-on" size={20} color={colors.secondary} />
+            <Text style={[styles.statNumber, { color: colors.secondary }]}>
+              {location ? '25km' : '--'}
+            </Text>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+              Radius
             </Text>
           </Animated.View>
         </Animated.View>
@@ -445,6 +553,55 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: Typography.fontSize.sm,
     marginTop: Spacing.xs,
+    textAlign: 'center',
+  },
+  mapSection: {
+    flex: 1,
+    position: 'relative',
+  },
+  mapContainer: {
+    height: MAP_HEIGHT,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  map: {
+    flex: 1,
+  },
+  loadingText: {
+    marginTop: Spacing.sm,
+    fontSize: Typography.fontSize.md,
+  },
+  mapOverlay: {
+    position: 'absolute',
+    top: Spacing.md,
+    right: Spacing.md,
+  },
+  mapPlaceholder: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  placeholderText: {
+    fontSize: Typography.fontSize.lg,
+    fontWeight: Typography.fontWeight.semibold,
+    marginTop: Spacing.md,
+    textAlign: 'center',
+  },
+  placeholderSubtext: {
+    fontSize: Typography.fontSize.md,
+    marginTop: Spacing.sm,
+    textAlign: 'center',
+  },
+  locationText: {
+    fontSize: Typography.fontSize.sm,
+    marginTop: Spacing.md,
+    textAlign: 'center',
+  },
+  eventsCountText: {
+    fontSize: Typography.fontSize.md,
+    fontWeight: Typography.fontWeight.medium,
+    marginTop: Spacing.sm,
     textAlign: 'center',
   },
 });

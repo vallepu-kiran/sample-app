@@ -4,50 +4,63 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
+import { memo, useCallback } from 'react';
+import { useColorScheme as useNativeColorScheme } from 'react-native';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/hooks/useColorScheme';
 import { store, persistor } from '@/store';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { SimpleLoadingSpinner } from '@/components/ui/SimpleLoadingSpinner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { AuthProvider } from '@/components/auth/AuthProvider';
+import { useColorScheme } from '@/hooks/useColorScheme';
+import { MinimalAuthProvider } from '@/components/auth/MinimalAuthProvider';
 
-export default function RootLayout() {
-  console.log('🚀 RootLayout: App starting...');
-  
+// Inner layout component that has access to Redux
+const AppContent = memo(() => {
   const colorScheme = useColorScheme();
-  console.log('🎨 RootLayout: Color scheme:', colorScheme);
+
+  return (
+    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <MinimalAuthProvider>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="auth" options={{ headerShown: false }} />
+          <Stack.Screen name="event" options={{ headerShown: false }} />
+          <Stack.Screen name="chat" options={{ headerShown: false }} />
+          <Stack.Screen name="settings" options={{ headerShown: false }} />
+          <Stack.Screen name="+not-found" />
+        </Stack>
+      </MinimalAuthProvider>
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+    </ThemeProvider>
+  );
+});
+
+AppContent.displayName = 'AppContent';
+
+function RootLayout() {
+  const colorScheme = useNativeColorScheme(); // Use native hook directly
   
   const [loaded] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
 
-  console.log('📝 RootLayout: Fonts loaded:', loaded);
+  const renderLoading = useCallback(() => <SimpleLoadingSpinner />, []);
 
   if (!loaded) {
-    console.log('⏳ RootLayout: Waiting for fonts to load...');
     return null;
   }
-
-  console.log('✅ RootLayout: Rendering app...');
 
   return (
     <ErrorBoundary>
       <Provider store={store}>
-        <PersistGate loading={<LoadingSpinner />} persistor={persistor}>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <AuthProvider>
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="index" options={{ headerShown: false }} />
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="auth" options={{ headerShown: false }} />
-                <Stack.Screen name="+not-found" />
-              </Stack>
-            </AuthProvider>
-            <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-          </ThemeProvider>
+        <PersistGate loading={renderLoading()} persistor={persistor}>
+          <AppContent />
         </PersistGate>
       </Provider>
     </ErrorBoundary>
   );
 }
+
+// Memoize the component to prevent unnecessary re-renders
+export default memo(RootLayout);

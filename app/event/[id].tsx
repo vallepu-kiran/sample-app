@@ -157,7 +157,7 @@ export default function EventDetailScreen() {
                   { backgroundColor: colors.primary }
                 ]}>
                   <Text style={[styles.statusText, { color: colors.white }]}>
-                    {currentEvent.status.toUpperCase()}
+                    {currentEvent.status?.toUpperCase() || 'ACTIVE'}
                   </Text>
                 </View>
               </View>
@@ -462,7 +462,11 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.lg,
     borderTopWidth: 1,
     borderTopColor: '#E5E7EB',
-    ...Shadows.large,
+    shadowColor: Shadows.large.shadowColor,
+    shadowOffset: Shadows.large.shadowOffset,
+    shadowOpacity: Shadows.large.shadowOpacity,
+    shadowRadius: Shadows.large.shadowRadius,
+    elevation: Shadows.large.elevation,
   },
   chatButton: {
     flex: 1,

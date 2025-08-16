@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Image } from 'expo-image';
+import { SafeImage } from '@/components/ui/SafeImage';
 import Animated, { FadeInUp, FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { Colors, Spacing, Typography, BorderRadius } from '@/constants/Theme';
@@ -40,7 +40,7 @@ export const ChatMessageComponent: React.FC<ChatMessageProps> = ({ message, inde
       {!message.isOwn && (
         <View style={styles.avatarContainer}>
           {message.senderAvatar ? (
-            <Image
+            <SafeImage
               source={{ uri: message.senderAvatar }}
               style={styles.avatar}
               contentFit="cover"
@@ -48,7 +48,7 @@ export const ChatMessageComponent: React.FC<ChatMessageProps> = ({ message, inde
           ) : (
             <View style={[styles.avatarPlaceholder, { backgroundColor: colors.primary }]}>
               <Text style={[styles.avatarText, { color: colors.white }]}>
-                {message.senderName.charAt(0).toUpperCase()}
+                {message.senderName?.charAt(0)?.toUpperCase() || '?'}
               </Text>
             </View>
           )}

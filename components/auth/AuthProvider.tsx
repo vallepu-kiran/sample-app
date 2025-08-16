@@ -1,49 +1,29 @@
-import React, { useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { router, usePathname } from 'expo-router';
-import { AppDispatch, RootState } from '@/store';
-import { loadStoredAuth } from '@/store/slices/authSlice';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import React, { useEffect, memo } from 'react';
+import { useSelector } from 'react-redux';
+import { RootState } from '@/store';
+import { authService } from '@/services/authService';
+import { SimpleLoadingSpinner } from '@/components/ui/SimpleLoadingSpinner';
 
 interface AuthProviderProps {
   children: React.ReactNode;
 }
 
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const dispatch = useDispatch<AppDispatch>();
-  const { isAuthenticated, isLoading, user } = useSelector((state: RootState) => state.auth);
-  const pathname = usePathname();
+const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+  const { isLoading } = useSelector((state: RootState) => state.auth);
 
   useEffect(() => {
-    // Load stored authentication on app start
-    dispatch(loadStoredAuth());
-  }, [dispatch]);
-
-  useEffect(() => {
-    // Handle authentication routing
-    const isAuthRoute = pathname?.startsWith('/auth');
-    
-    if (!isLoading) {
-      if (isAuthenticated && user) {
-        // User is authenticated, redirect to main app if on auth routes
-        if (isAuthRoute) {
-          console.log('🔀 AuthProvider: Redirecting authenticated user to main app');
-          router.replace('/(tabs)');
-        }
-      } else {
-        // User is not authenticated, redirect to login if not on auth routes
-        if (!isAuthRoute) {
-          console.log('🔀 AuthProvider: Redirecting unauthenticated user to login');
-          router.replace('/auth/login');
-        }
-      }
-    }
-  }, [isAuthenticated, isLoading, user, pathname]);
+    // Initialize auth service once
+    authService.initialize();
+  }, []);
 
   // Show loading spinner while checking authentication
   if (isLoading) {
-    return <LoadingSpinner />;
+    return <SimpleLoadingSpinner />;
   }
 
   return <>{children}</>;
 };
+
+// Memoize to prevent unnecessary re-renders
+export { AuthProvider };
+export default memo(AuthProvider);

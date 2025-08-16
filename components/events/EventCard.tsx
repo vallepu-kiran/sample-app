@@ -60,12 +60,20 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
     const date = new Date(dateString);
     const now = new Date();
     const isToday = date.toDateString() === now.toDateString();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(now.getDate() + 1);
+    const isTomorrow = date.toDateString() === tomorrow.toDateString();
     
     if (isToday) {
       return `Today, ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     }
     
+    if (isTomorrow) {
+      return `Tomorrow, ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+    
     return date.toLocaleDateString([], { 
+      weekday: 'short',
       month: 'short', 
       day: 'numeric',
       hour: '2-digit',
@@ -74,7 +82,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
   };
 
   const getStatusColor = () => {
-    switch (event.status) {
+    switch (event.status || 'upcoming') {
       case 'upcoming':
         return colors.primary;
       case 'ongoing':
@@ -89,7 +97,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
   };
 
   const getStatusText = () => {
-    switch (event.status) {
+    switch (event.status || 'upcoming') {
       case 'upcoming':
         return 'Upcoming';
       case 'ongoing':
@@ -99,7 +107,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
       case 'cancelled':
         return 'Cancelled';
       default:
-        return event.status;
+        return event.status || 'Active';
     }
   };
 
@@ -154,9 +162,9 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
               {event.title}
             </Text>
             <StatusBadge
-              status={event.status === 'ongoing' ? 'live' : event.status as any}
+              status={(event.status || 'upcoming') === 'ongoing' ? 'live' : (event.status || 'upcoming') as any}
               size="small"
-              animated={event.status === 'ongoing'}
+              animated={(event.status || 'upcoming') === 'ongoing'}
             />
           </View>
 
@@ -264,7 +272,7 @@ export const EventCard: React.FC<EventCardProps> = ({ event }) => {
                 onPress={animatedHandleJoin}
                 variant={event.isJoined ? "outline" : "primary"}
                 size="small"
-                disabled={event.isJoined || event.status !== 'upcoming'}
+                disabled={event.isJoined}
                 style={styles.joinButton}
                 animationType="bounce"
               />

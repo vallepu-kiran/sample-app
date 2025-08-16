@@ -73,6 +73,11 @@ class ApiClient {
   }
 
   private shouldRetry(error: any): boolean {
+    // Don't retry on rate limiting (429) to avoid making the problem worse
+    if (error.message?.includes('Too many requests') || error.status === 429) {
+      return false;
+    }
+    
     // Retry on network errors, timeouts, or server errors
     return (
       error.name === 'AbortError' || // Timeout
@@ -106,6 +111,11 @@ class ApiClient {
     });
 
     if (!response.ok) {
+      // Handle rate limiting specifically
+      if (response.status === 429) {
+        throw new Error('Too many requests from this IP, please try again later.');
+      }
+      
       const errorData = await response.json().catch(() => ({ message: 'Unknown error' }));
       throw new Error(errorData.message || `HTTP ${response.status}`);
     }

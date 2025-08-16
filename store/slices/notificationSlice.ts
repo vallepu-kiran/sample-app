@@ -1,39 +1,89 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import { Platform } from 'react-native';
 import { getApiUrl, API_CONFIG } from '@/constants/Config';
 
-export interface Notification {
+export interface PushNotification {
   id: number;
+  userId: number;
   title: string;
-  message: string;
-  type: 'event_join' | 'new_message' | 'event_update' | 'review' | 'system';
-  isRead: boolean;
+  body: string;
   data?: any;
+  type: 'event_join' | 'event_update' | 'chat_message' | 'review_received' | 'event_reminder' | 'general';
+  read: boolean;
   createdAt: string;
+  eventId?: number;
+  senderId?: number;
+}
+
+export interface NotificationSettings {
+  eventJoins: boolean;
+  eventUpdates: boolean;
+  chatMessages: boolean;
+  reviewsReceived: boolean;
+  eventReminders: boolean;
+  pushNotifications: boolean;
+  emailNotifications: boolean;
 }
 
 interface NotificationState {
-  notifications: Notification[];
+  notifications: PushNotification[];
   unreadCount: number;
+  settings: NotificationSettings;
+  expoPushToken: string | null;
   isLoading: boolean;
   error: string | null;
+  permissionGranted: boolean;
 }
 
 const initialState: NotificationState = {
   notifications: [],
   unreadCount: 0,
+  settings: {
+    eventJoins: true,
+    eventUpdates: true,
+    chatMessages: true,
+    reviewsReceived: true,
+    eventReminders: true,
+    pushNotifications: true,
+    emailNotifications: false,
+  },
+  expoPushToken: null,
   isLoading: false,
   error: null,
+  permissionGranted: false,
 };
 
+// Configure notification handler - disabled for Expo Go compatibility
+// Notifications.setNotificationHandler({
+//   handleNotification: async () => ({
+//     shouldShowAlert: true,
+//     shouldPlaySound: true,
+//     shouldSetBadge: true,
+//   }),
+// });
+
 // Async thunks
+export const registerForPushNotifications = createAsyncThunk(
+  'notifications/registerForPushNotifications',
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      // Notifications disabled for Expo Go compatibility
+      console.log('📱 Push notifications disabled for Expo Go compatibility');
+      return rejectWithValue('Push notifications not available in Expo Go');
+    } catch (error) {
+      return rejectWithValue('Failed to register for push notifications');
+    }
+  }
+);
+
 export const fetchNotifications = createAsyncThunk(
   'notifications/fetchNotifications',
-  async ({ page = 1, limit = 20 }: { page?: number; limit?: number }, { getState, rejectWithValue }) => {
+  async (_, { getState, rejectWithValue }) => {
     try {
       const state = getState() as { auth: { token: string } };
       const token = state.auth.token;
 
-      const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.NOTIFICATIONS) + `?page=${page}&limit=${limit}`, {
+      const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.NOTIFICATIONS), {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -44,7 +94,8 @@ export const fetchNotifications = createAsyncThunk(
         return rejectWithValue(error.message || 'Failed to fetch notifications');
       }
 
-      return await response.json();
+      const data = await response.json();
+      return data.notifications;
     } catch (error) {
       return rejectWithValue('Network error occurred');
     }
@@ -84,7 +135,7 @@ export const markAllNotificationsAsRead = createAsyncThunk(
       const state = getState() as { auth: { token: string } };
       const token = state.auth.token;
 
-      const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.MARK_ALL_READ), {
+      const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.MARK_ALL_NOTIFICATIONS_READ), {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -103,8 +154,63 @@ export const markAllNotificationsAsRead = createAsyncThunk(
   }
 );
 
+export const updateNotificationSettings = createAsyncThunk(
+  'notifications/updateSettings',
+  async (settings: Partial<NotificationSettings>, { getState, rejectWithValue }) => {
+    try {
+      const state = getState() as { auth: { token: string } };
+      const token = state.auth.token;
+
+      const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.NOTIFICATION_SETTINGS), {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(settings),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        return rejectWithValue(error.message || 'Failed to update notification settings');
+      }
+
+      const data = await response.json();
+      return data.settings;
+    } catch (error) {
+      return rejectWithValue('Network error occurred');
+    }
+  }
+);
+
+export const sendTestNotification = createAsyncThunk(
+  'notifications/sendTest',
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      const state = getState() as { auth: { token: string } };
+      const token = state.auth.token;
+
+      const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.SEND_TEST_NOTIFICATION), {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        return rejectWithValue(error.message || 'Failed to send test notification');
+      }
+
+      return true;
+    } catch (error) {
+      return rejectWithValue('Network error occurred');
+    }
+  }
+);
+
 export const deleteNotification = createAsyncThunk(
-  'notifications/deleteNotification',
+  'notifications/delete',
   async (notificationId: number, { getState, rejectWithValue }) => {
     try {
       const state = getState() as { auth: { token: string } };
@@ -133,109 +239,125 @@ const notificationSlice = createSlice({
   name: 'notifications',
   initialState,
   reducers: {
-    addNotification: (state, action: PayloadAction<Notification>) => {
-      const notification = action.payload;
-      
-      // Check if notification already exists
-      const existingNotification = state.notifications.find(n => n.id === notification.id);
-      if (!existingNotification) {
-        state.notifications.unshift(notification);
-        if (!notification.isRead) {
-          state.unreadCount += 1;
-        }
-      }
-    },
-    updateNotification: (state, action: PayloadAction<Notification>) => {
-      const notification = action.payload;
-      const index = state.notifications.findIndex(n => n.id === notification.id);
-      
-      if (index !== -1) {
-        const wasUnread = !state.notifications[index].isRead;
-        state.notifications[index] = notification;
-        
-        // Update unread count
-        if (wasUnread && notification.isRead) {
-          state.unreadCount = Math.max(0, state.unreadCount - 1);
-        } else if (!wasUnread && !notification.isRead) {
-          state.unreadCount += 1;
-        }
-      }
-    },
-    removeNotification: (state, action: PayloadAction<number>) => {
-      const notificationId = action.payload;
-      const index = state.notifications.findIndex(n => n.id === notificationId);
-      
-      if (index !== -1) {
-        const notification = state.notifications[index];
-        if (!notification.isRead) {
-          state.unreadCount = Math.max(0, state.unreadCount - 1);
-        }
-        state.notifications.splice(index, 1);
-      }
-    },
     clearError: (state) => {
       state.error = null;
     },
-    resetNotifications: (state) => {
+    
+    addNotification: (state, action: PayloadAction<PushNotification>) => {
+      state.notifications.unshift(action.payload);
+      if (!action.payload.read) {
+        state.unreadCount += 1;
+      }
+    },
+    
+    removeNotification: (state, action: PayloadAction<number>) => {
+      const notification = state.notifications.find(n => n.id === action.payload);
+      if (notification && !notification.read) {
+        state.unreadCount -= 1;
+      }
+      state.notifications = state.notifications.filter(n => n.id !== action.payload);
+    },
+    
+    updateNotificationBadge: (state) => {
+      // Badge count disabled for Expo Go compatibility
+      console.log('🔢 Badge count update disabled for Expo Go');
+    },
+    
+    clearAllNotifications: (state) => {
       state.notifications = [];
       state.unreadCount = 0;
+      // Badge count disabled for Expo Go compatibility
+      console.log('🧹 Clear all notifications - badge count disabled for Expo Go');
+    },
+    
+    setExpoPushToken: (state, action: PayloadAction<string>) => {
+      state.expoPushToken = action.payload;
+    },
+    
+    setPermissionGranted: (state, action: PayloadAction<boolean>) => {
+      state.permissionGranted = action.payload;
     },
   },
+  
   extraReducers: (builder) => {
     builder
-      // Fetch Notifications
+      // Register for push notifications
+      .addCase(registerForPushNotifications.fulfilled, (state, action) => {
+        state.expoPushToken = (action.payload as any)?.token || null;
+        state.permissionGranted = (action.payload as any)?.permissionGranted || false;
+        state.error = null;
+      })
+      .addCase(registerForPushNotifications.rejected, (state, action) => {
+        state.error = action.payload as string;
+        state.permissionGranted = false;
+      })
+      
+      // Fetch notifications
       .addCase(fetchNotifications.pending, (state) => {
         state.isLoading = true;
         state.error = null;
       })
       .addCase(fetchNotifications.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.notifications = action.payload.notifications;
-        state.unreadCount = action.payload.unreadCount;
+        state.notifications = action.payload;
+        state.unreadCount = action.payload.filter((n: PushNotification) => !n.read).length;
+        // Badge count disabled for Expo Go compatibility
+        console.log('📨 Notifications fetched - badge count disabled for Expo Go');
       })
       .addCase(fetchNotifications.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
       })
-      // Mark as Read
+      
+      // Mark notification as read
       .addCase(markNotificationAsRead.fulfilled, (state, action) => {
         const notificationId = action.payload;
         const notification = state.notifications.find(n => n.id === notificationId);
-        
-        if (notification && !notification.isRead) {
-          notification.isRead = true;
-          state.unreadCount = Math.max(0, state.unreadCount - 1);
+        if (notification && !notification.read) {
+          notification.read = true;
+          state.unreadCount -= 1;
+          // Badge count disabled for Expo Go compatibility
+          console.log('✅ Notification marked as read - badge count disabled for Expo Go');
         }
       })
-      // Mark All as Read
+      
+      // Mark all notifications as read
       .addCase(markAllNotificationsAsRead.fulfilled, (state) => {
         state.notifications.forEach(notification => {
-          notification.isRead = true;
+          notification.read = true;
         });
         state.unreadCount = 0;
+        // Badge count disabled for Expo Go compatibility
+        console.log('✅ All notifications marked as read - badge count disabled for Expo Go');
       })
-      // Delete Notification
+      
+      // Update notification settings
+      .addCase(updateNotificationSettings.fulfilled, (state, action) => {
+        state.settings = action.payload;
+      })
+      
+      // Delete notification
       .addCase(deleteNotification.fulfilled, (state, action) => {
         const notificationId = action.payload;
-        const index = state.notifications.findIndex(n => n.id === notificationId);
-        
-        if (index !== -1) {
-          const notification = state.notifications[index];
-          if (!notification.isRead) {
-            state.unreadCount = Math.max(0, state.unreadCount - 1);
-          }
-          state.notifications.splice(index, 1);
+        const notification = state.notifications.find(n => n.id === notificationId);
+        if (notification && !notification.read) {
+          state.unreadCount -= 1;
         }
+        state.notifications = state.notifications.filter(n => n.id !== notificationId);
+        // Badge count disabled for Expo Go compatibility
+        console.log('🗑️ Notification deleted - badge count disabled for Expo Go');
       });
   },
 });
 
 export const {
-  addNotification,
-  updateNotification,
-  removeNotification,
   clearError,
-  resetNotifications,
+  addNotification,
+  removeNotification,
+  updateNotificationBadge,
+  clearAllNotifications,
+  setExpoPushToken,
+  setPermissionGranted,
 } = notificationSlice.actions;
 
 export default notificationSlice.reducer;

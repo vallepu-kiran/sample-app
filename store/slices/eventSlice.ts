@@ -9,6 +9,7 @@ export interface Event {
   location: string;
   latitude?: number;
   longitude?: number;
+  date: string;
   startDateTime: string;
   endDateTime: string;
   maxAttendees?: number;
@@ -176,7 +177,12 @@ export const createEvent = createAsyncThunk(
 
       if (!response.ok) {
         const error = await response.json();
-        return rejectWithValue(error.message || 'Failed to create event');
+        console.log('❌ API Error Response:', { 
+          status: response.status, 
+          statusText: response.statusText, 
+          error 
+        });
+        return rejectWithValue(error.message || error.error || 'Failed to create event');
       }
 
       const data = await response.json();
@@ -234,7 +240,12 @@ export const joinEvent = createAsyncThunk(
 
       if (!response.ok) {
         const error = await response.json();
-        return rejectWithValue(error.message || 'Failed to join event');
+        console.log('❌ Join Event API Error:', { 
+          status: response.status, 
+          statusText: response.statusText, 
+          error 
+        });
+        return rejectWithValue(error.message || error.error || 'Failed to join event');
       }
 
       return { eventId, joinStatus: 'joined' };

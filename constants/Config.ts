@@ -29,15 +29,32 @@ export const API_CONFIG = {
     DELETE_MESSAGE: (messageId: number) => `/api/messages/${messageId}`,
     
     // Reviews
-    CREATE_REVIEW: (eventId: number) => `/api/reviews/events/${eventId}`,
-    GET_EVENT_REVIEWS: (eventId: number) => `/api/reviews/events/${eventId}`,
-    GET_USER_REVIEWS: (userId: number) => `/api/reviews/users/${userId}`,
+    SUBMIT_REVIEW: '/api/reviews',
+    EVENT_REVIEWS: (eventId: number) => `/api/reviews/events/${eventId}`,
+    USER_REVIEWS: (userId: number) => `/api/reviews/users/${userId}`,
+    UPDATE_REVIEW: (reviewId: number) => `/api/reviews/${reviewId}`,
+    DELETE_REVIEW: (reviewId: number) => `/api/reviews/${reviewId}`,
+    USER_EVENT_REVIEW: (eventId: number) => `/api/reviews/user/event/${eventId}`,
     
     // Notifications
     NOTIFICATIONS: '/api/notifications',
     MARK_NOTIFICATION_READ: (id: number) => `/api/notifications/${id}/read`,
-    MARK_ALL_READ: '/api/notifications/read-all',
+    MARK_ALL_NOTIFICATIONS_READ: '/api/notifications/read-all',
     DELETE_NOTIFICATION: (id: number) => `/api/notifications/${id}`,
+    REGISTER_PUSH_TOKEN: '/api/notifications/register-token',
+    NOTIFICATION_SETTINGS: '/api/notifications/settings',
+    SEND_TEST_NOTIFICATION: '/api/notifications/test',
+    
+    // Social Features
+    USER_PROFILE: (userId: number) => `/api/users/${userId}`,
+    UPDATE_PROFILE: '/api/users/profile',
+    FOLLOW_USER: (userId: number) => `/api/users/${userId}/follow`,
+    UNFOLLOW_USER: (userId: number) => `/api/users/${userId}/unfollow`,
+    USER_FOLLOWERS: (userId: number) => `/api/users/${userId}/followers`,
+    USER_FOLLOWING: (userId: number) => `/api/users/${userId}/following`,
+    SUGGESTED_USERS: '/api/users/suggested',
+    SHARE_EVENT: '/api/social/share-event',
+    REQUEST_VERIFICATION: '/api/users/verification/request',
   },
 };
 

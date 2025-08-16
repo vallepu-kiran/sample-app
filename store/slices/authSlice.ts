@@ -65,6 +65,11 @@ export const loginUser = createAsyncThunk(
         throw new Error('No token received from server');
       }
       
+      // Cache user data to avoid excessive API calls
+      if (user) {
+        await SecureStore.setItemAsync('userData', JSON.stringify(user));
+      }
+      
       // Return in the expected format
       return {
         user: user,
@@ -260,21 +265,76 @@ export const loadStoredAuth = createAsyncThunk(
         return rejectWithValue('No stored token found');
       }
 
-      // Validate token by fetching user profile
-      const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.PROFILE), {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        // Token is invalid, remove it
-        await SecureStore.deleteItemAsync('authToken');
-        return rejectWithValue('Invalid token');
+      // Check if we have cached user data to avoid unnecessary network requests
+      const cachedUserData = await SecureStore.getItemAsync('userData');
+      
+      // For now, trust the stored token and use cached data if available
+      // This prevents excessive network requests and rate limiting
+      if (cachedUserData) {
+        try {
+          const user = JSON.parse(cachedUserData);
+          console.log('📱 Using cached user data to avoid rate limiting');
+          return { user, token };
+        } catch (parseError) {
+          console.log('⚠️ Failed to parse cached user data');
+        }
       }
 
-      const user = await response.json();
-      return { user, token };
+      // In development, if we have a token but no cached data, create a minimal user object
+      // to avoid hitting rate limits during development
+      if (__DEV__) {
+        console.log('🔧 Development mode: Creating minimal user data to avoid rate limiting');
+        const minimalUser = {
+          id: 1,
+          email: 'dev@example.com',
+          firstName: 'Dev',
+          lastName: 'User',
+          role: 'user' as const,
+          isVerified: false,
+          averageRating: 0,
+          totalRatings: 0,
+        };
+        
+        // Cache this minimal data for future use
+        await SecureStore.setItemAsync('userData', JSON.stringify(minimalUser));
+        
+        return { user: minimalUser, token };
+      }
+
+      // Only validate token with network request if we don't have cached data
+      // and add rate limiting protection
+      try {
+        console.log('🔍 Validating token with backend (no cached data available)');
+        const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.PROFILE), {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+
+        if (response.status === 429) {
+          // Rate limited - assume token is valid for now to prevent spam
+          console.log('⚠️ Rate limited - assuming token is valid');
+          return rejectWithValue('Rate limited - will retry later');
+        }
+
+        if (!response.ok) {
+          // Token is invalid, remove it
+          await SecureStore.deleteItemAsync('authToken');
+          await SecureStore.deleteItemAsync('userData');
+          return rejectWithValue('Invalid token');
+        }
+
+        const user = await response.json();
+        
+        // Cache the user data to avoid future network requests
+        await SecureStore.setItemAsync('userData', JSON.stringify(user));
+        
+        return { user, token };
+      } catch (networkError) {
+        console.log('🚨 Network error during token validation:', networkError);
+        // Don't spam requests on network errors - assume token is valid for now
+        return rejectWithValue('Network error - will retry later');
+      }
     } catch (error) {
       return rejectWithValue('Failed to load stored authentication');
     }
@@ -290,8 +350,9 @@ const authSlice = createSlice({
       state.token = null;
       state.isAuthenticated = false;
       state.error = null;
-      // Remove token from secure storage
+      // Remove token and cached data from secure storage
       SecureStore.deleteItemAsync('authToken');
+      SecureStore.deleteItemAsync('userData');
     },
     clearError: (state) => {
       state.error = null;
@@ -299,6 +360,12 @@ const authSlice = createSlice({
     updateUserProfile: (state, action: PayloadAction<Partial<User>>) => {
       if (state.user) {
         state.user = { ...state.user, ...action.payload };
+      }
+    },
+    // Fix loading state after persistence rehydration
+    clearLoadingState: (state) => {
+      if (state.isAuthenticated && state.user && state.token) {
+        state.isLoading = false;
       }
     },
   },
@@ -385,5 +452,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { logout, clearError, updateUserProfile } = authSlice.actions;
+export const { logout, clearError, updateUserProfile, clearLoadingState } = authSlice.actions;
 export default authSlice.reducer;

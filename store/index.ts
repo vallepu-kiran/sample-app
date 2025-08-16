@@ -37,11 +37,13 @@ if (Platform.OS === 'web') {
   storage = AsyncStorage;
 }
 
-import authSlice from './slices/authSlice';
+import minimalAuthSlice from './slices/minimalAuthSlice';
 import eventSlice from './slices/eventSlice';
 import chatSlice from './slices/chatSlice';
 import notificationSlice from './slices/notificationSlice';
 import uiSlice from './slices/uiSlice';
+import reviewSlice from './slices/reviewSlice';
+import socialSlice from './slices/socialSlice';
 
 const persistConfig = {
   key: 'root',
@@ -50,23 +52,55 @@ const persistConfig = {
 };
 
 const rootReducer = combineReducers({
-  auth: authSlice,
+  auth: minimalAuthSlice,
   events: eventSlice,
   chat: chatSlice,
   notifications: notificationSlice,
   ui: uiSlice,
+  reviews: reviewSlice,
+  social: socialSlice,
 });
 
 const persistedReducer = persistReducer(persistConfig, rootReducer);
 
 export const store = configureStore({
   reducer: persistedReducer,
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({
+  middleware: (getDefaultMiddleware) => {
+    const middleware = getDefaultMiddleware({
       serializableCheck: {
         ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE'],
       },
-    }),
+      immutableCheck: {
+        warnAfter: 128, // Warn if immutability check takes longer than 128ms
+      },
+    });
+
+    // Add performance middleware in development
+    // if (__DEV__) {
+    //   const {
+    //     performanceMiddleware,
+    //     createStateSizeMiddleware,
+    //     createActionFrequencyMiddleware,
+    //   } = require('./middleware/performanceMiddleware');
+    //   
+    //   return middleware.concat(
+    //     performanceMiddleware,
+    //     createStateSizeMiddleware(10 * 1024 * 1024), // 10MB limit
+    //     createActionFrequencyMiddleware(1000, 50) // Max 50 actions per second
+    //   );
+    // }
+
+    return middleware;
+  },
+  devTools: __DEV__ && {
+    maxAge: 50, // Limit the amount of actions stored in dev tools
+    serialize: {
+      options: {
+        undefined: true,
+        function: true,
+      },
+    },
+  },
 });
 
 export const persistor = persistStore(store);
